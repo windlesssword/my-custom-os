@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "检测状态漂移",
+  "description": "在用户发送消息时，快速扫描 tasks.md 中标记为 not_started 的任务，检查其产出文件是否已存在，如果存在则提醒修复状态",
+  "version": "1",
+  "when": {
+    "type": "promptSubmit"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "在处理用户请求之前，先做一个快速状态一致性检查：读取 .kiro/specs/custom-os/tasks.md，找出所有状态为 not_started 或 in_progress 的任务，检查这些任务的预期产出文件是否已经存在于项目中。如果发现文件已存在但状态未更新（说明上下文压缩导致了状态丢失），立即将这些任务的状态修正为 completed，并简要告知用户已自动修复了 N 个任务的状态。如果没有发现不一致，则不输出任何内容，直接让用户的请求继续处理。"
+  }
+}

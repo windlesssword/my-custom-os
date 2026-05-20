@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "验证任务状态一致性",
+  "description": "在任务执行完成后，检查实际文件产出是否存在，如果文件已存在但 tasks.md 中状态为 not_started，则自动修复状态为 completed",
+  "version": "1",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "一个任务刚刚完成。请执行状态一致性检查：1) 读取 .kiro/specs/custom-os/tasks.md 中当前任务的预期产出文件列表 2) 检查这些文件是否实际存在于磁盘上 3) 如果文件存在但任务状态不是 completed，将状态修正为 completed 4) 在 .kiro/project-status.md 的变更历史中记录此次状态修复"
+  }
+}

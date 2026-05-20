@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "更新项目状态",
+  "description": "每次 spec 任务完成后，自动读取项目状态文件并更新进度、里程碑和变更历史",
+  "version": "1",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "一个 spec 任务刚刚完成。请读取 .kiro/project-status.md，根据刚完成的任务更新：1) 当前阶段描述 2) 里程碑状态 3) 在变更历史中追加一条记录。保持文件格式不变。"
+  }
+}

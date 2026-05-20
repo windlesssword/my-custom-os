@@ -1,0 +1,83 @@
+; kernel/isr.asm - Interrupt Service Routine assembly stubs
+; Provides uniform stack frame for C exception handlers
+;
+; Each stub saves registers, calls the C handler, restores registers,
+; cleans up the error code from the stack, and returns via IRET.
+
+[bits 32]
+
+; External C handler functions (defined in idt.c)
+extern isr_handler_0
+extern isr_handler_6
+extern isr_handler_8
+extern isr_handler_13
+extern isr_handler_14
+
+; External IRQ handler function (defined in keyboard.c, task 8.1)
+extern irq_handler_1
+
+; ============================================================
+; Macro: ISR_NOERRCODE
+; For interrupts that DON'T push an error code (vectors 0, 6)
+; Pushes a dummy error code (0) for uniform stack frame.
+; ============================================================
+%macro ISR_NOERRCODE 1
+global isr%1
+isr%1:
+    push dword 0        ; Push dummy error code for uniform stack frame
+    pushad              ; Save all general-purpose registers
+    call isr_handler_%1 ; Call C handler
+    popad               ; Restore registers
+    add esp, 4          ; Pop dummy error code
+    iret                ; Interrupt return
+%endmacro
+
+; ============================================================
+; Macro: ISR_ERRCODE
+; For interrupts that DO push an error code (vectors 8, 13, 14)
+; CPU already pushed the error code onto the stack.
+; ============================================================
+%macro ISR_ERRCODE 1
+global isr%1
+isr%1:
+    ; CPU already pushed error code
+    pushad              ; Save all general-purpose registers
+    call isr_handler_%1 ; Call C handler
+    popad               ; Restore registers
+    add esp, 4          ; Pop CPU-pushed error code
+    iret                ; Interrupt return
+%endmacro
+
+; ============================================================
+; Macro: IRQ_HANDLER
+; For hardware interrupts (IRQs remapped to vectors 32+)
+; No error code involved.
+; ============================================================
+%macro IRQ_HANDLER 2
+global irq%1
+irq%1:
+    pushad              ; Save all general-purpose registers
+    call irq_handler_%1 ; Call C handler
+    popad               ; Restore registers
+    iret                ; Interrupt return
+%endmacro
+
+; ============================================================
+; Generate ISR stubs
+; ============================================================
+
+; Exceptions without CPU error code
+ISR_NOERRCODE 0         ; Division by Zero
+ISR_NOERRCODE 6         ; Invalid Opcode
+
+; Exceptions with CPU error code
+ISR_ERRCODE 8           ; Double Fault
+ISR_ERRCODE 13          ; General Protection Fault
+ISR_ERRCODE 14          ; Page Fault
+
+; ============================================================
+; Generate IRQ stubs
+; ============================================================
+
+; IRQ1 = Keyboard (mapped to vector 33 = 32 + 1)
+IRQ_HANDLER 1, 33

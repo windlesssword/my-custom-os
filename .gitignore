@@ -1,0 +1,12 @@
+# 编译产物
+*.o
+*.bin
+*.img
+
+# 调试文件（保留测试脚本，忽略临时产物）
+boot/bootloader.bin
+kernel/kernel.bin
+os-image.img
+
+# macOS
+.DS_Store

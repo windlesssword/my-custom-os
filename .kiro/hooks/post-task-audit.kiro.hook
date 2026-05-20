@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "任务完成后审计",
+  "description": "在每个 spec 任务完成后，自动审查执行结果，评估质量和一致性，记录到项目状态",
+  "version": "1",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "一个 spec 任务刚刚完成。请做以下审计：1) 检查刚完成的任务产出是否符合 requirements.md 中对应的验收标准 2) 检查是否引入了与已有代码的冲突 3) 更新 .kiro/project-status.md 的进度和变更历史 4) 如果发现质量问题或偏差，明确指出并建议下一步是否需要修正。"
+  }
+}
