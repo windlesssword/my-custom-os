@@ -3,6 +3,14 @@
 /* Forward declaration of print_string from kernel.c */
 void print_string(const char* str, uint8_t color);
 
+/* Forward declaration of put_char from kernel.c */
+void put_char(char c, uint8_t color);
+
+/* Test-mode CR2 substitute */
+#ifdef TESTING
+uint32_t test_cr2_value = 0;
+#endif
+
 /* External ISR assembly stubs (defined in isr.asm) */
 extern void isr0(void);
 extern void isr6(void);
@@ -72,12 +80,72 @@ void isr_handler_13(void) {
 }
 
 /* Vector 14: Page Fault */
-void isr_handler_14(void) {
-    print_string("EXCEPTION: Page Fault", 0x0C);
+void isr_handler_14(uint32_t error_code) {
+    uint32_t faulting_addr;
+    const char* reason;
+
+    /* Read the faulting address from CR2 */
+#ifndef TESTING
+    __asm__ volatile("mov %%cr2, %0" : "=r"(faulting_addr));
+#else
+    faulting_addr = test_cr2_value;
+#endif
+
+    /* Print "PAGE FAULT at " in red */
+    print_string("PAGE FAULT at ", 0x0C);
+
+    /* Print the faulting address in hex */
+    print_hex(faulting_addr);
+
+    /* Print newline */
+    put_char('\n', 0x0C);
+
+    /* Decode error_code bits 0-1 to select reason string */
+    switch (error_code & 0x03) {
+        case 0x00:
+            reason = "read non-present page";
+            break;
+        case 0x01:
+            reason = "read protection violation";
+            break;
+        case 0x02:
+            reason = "write non-present page";
+            break;
+        case 0x03:
+            reason = "write protection violation";
+            break;
+        default:
+            reason = "unknown";
+            break;
+    }
+
+    /* Print the reason string in red */
+    print_string(reason, 0x0C);
+
+    /* Halt the CPU (unrecoverable kernel page fault) */
 #ifndef TESTING
     __asm__ volatile("cli");
     __asm__ volatile("hlt");
 #endif
+}
+
+/*
+ * print_hex - Print a 32-bit value as a hexadecimal string.
+ * Output format: "0x" followed by 8 uppercase hex digits, zero-padded.
+ * Uses put_char for output with color 0x0C (red, matching page fault context).
+ */
+void print_hex(uint32_t value) {
+    const char hex_chars[] = "0123456789ABCDEF";
+    int i;
+
+    /* Print "0x" prefix */
+    put_char('0', 0x0C);
+    put_char('x', 0x0C);
+
+    /* Print 8 hex digits, MSB first */
+    for (i = 0; i < 8; i++) {
+        put_char(hex_chars[(value >> (28 - i * 4)) & 0xF], 0x0C);
+    }
 }
 
 /*

@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "name": "任务执行前审查",
   "description": "在每个 spec 任务开始执行前，先输出当前任务信息和上下文，给用户一个审查和干预的机会",
   "version": "1",

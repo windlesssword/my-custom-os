@@ -2,6 +2,9 @@
 #include "idt.h"
 #include "pic.h"
 #include "keyboard.h"
+#include "pmm.h"
+#include "paging.h"
+#include "kheap.h"
 
 /* VGA Text Mode constants */
 #define VGA_WIDTH  80
@@ -24,6 +27,7 @@ int cursor_col = 0;
 void clear_screen(void);
 void put_char(char c, uint8_t color);
 void print_string(const char* str, uint8_t color);
+void print_dec(uint32_t value);
 
 /*
  * clear_screen - Fill the entire VGA buffer with spaces and black-on-black color.
@@ -100,6 +104,19 @@ void print_string(const char* str, uint8_t color) {
     }
 }
 
+/*
+ * print_dec - Print an unsigned 32-bit integer in decimal using put_char.
+ * Uses color 0x07 (light grey on black) for all digits.
+ * Handles the special case of zero explicitly.
+ */
+void print_dec(uint32_t value) {
+    if (value == 0) { put_char('0', 0x07); return; }
+    char buf[10];
+    int i = 0;
+    while (value > 0) { buf[i++] = '0' + (value % 10); value /= 10; }
+    while (i > 0) { put_char(buf[--i], 0x07); }
+}
+
 #ifndef TESTING
 /*
  * kernel_main - Entry point for the kernel.
@@ -110,13 +127,36 @@ void kernel_main(void) {
     clear_screen();
     print_string("Welcome to CustomOS!\n", 0x0A);
 
-    /* Initialize interrupt descriptor table */
+    /* Phase 3: Memory Management */
+    pmm_init();
+    paging_init();
+    kheap_init();
+
+    /* Diagnostic output */
+    print_string("PMM: ", 0x07);
+    print_dec(pmm_get_free_frame_count());
+    print_string(" free frames\n", 0x07);
+    print_string("Heap: ", 0x07);
+    print_dec(kheap_get_free_total() / 1024);
+    print_string(" KB free\n", 0x07);
+
+    /* Self-test: allocate 64 bytes, write 0xAA, read back, free */
+    void* test_ptr = kmalloc(64);
+    if (test_ptr) {
+        *((uint8_t*)test_ptr) = 0xAA;
+        if (*((uint8_t*)test_ptr) == 0xAA) {
+            kfree(test_ptr);
+            print_string("Memory test passed!\n", 0x0A);
+        }
+    } else {
+        print_string("MEMORY INIT FAILED: Heap\n", 0x0C);
+        __asm__ volatile("cli");
+        __asm__ volatile("hlt");
+    }
+
+    /* Phase 2: Interrupts */
     idt_init();
-
-    /* Remap PIC and configure IRQ masks */
     pic_init();
-
-    /* Register keyboard interrupt handler */
     keyboard_init();
 
     /* Enable interrupts */

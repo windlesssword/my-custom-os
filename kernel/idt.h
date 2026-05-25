@@ -24,11 +24,14 @@ struct idt_descriptor {
 void idt_init(void);
 void idt_set_gate(uint8_t num, uint32_t handler_addr);
 void idt_load(void);
+void print_hex(uint32_t value);
 
 #ifdef TESTING
 /* Expose IDT array for testing */
 extern struct idt_entry idt[IDT_ENTRIES];
 extern struct idt_descriptor idt_desc;
+/* Test-mode CR2 substitute */
+extern uint32_t test_cr2_value;
 #endif
 
 #endif /* IDT_H */

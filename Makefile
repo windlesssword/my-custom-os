@@ -14,12 +14,12 @@ LDFLAGS = --oformat binary -Ttext 0x1000
 # Source files
 ASM_BOOT_SRC = boot/bootloader.asm
 ASM_KERNEL_SRCS = kernel/kernel_entry.asm kernel/isr.asm
-C_SRCS = kernel/kernel.c kernel/idt.c kernel/pic.c kernel/keyboard.c
+C_SRCS = kernel/kernel.c kernel/idt.c kernel/pic.c kernel/keyboard.c kernel/pmm.c kernel/paging.c kernel/kheap.c
 
 # Object files
 KERNEL_ENTRY_OBJ = kernel/kernel_entry.o
 ISR_OBJ = kernel/isr.o
-C_OBJS = kernel/kernel.o kernel/idt.o kernel/pic.o kernel/keyboard.o
+C_OBJS = kernel/kernel.o kernel/idt.o kernel/pic.o kernel/keyboard.o kernel/pmm.o kernel/paging.o kernel/kheap.o
 
 # kernel_entry.o MUST be first in link order to ensure _start is at 0x1000
 KERNEL_OBJS = $(KERNEL_ENTRY_OBJ) $(C_OBJS) $(ISR_OBJ)

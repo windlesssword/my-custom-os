@@ -73,7 +73,24 @@ ISR_NOERRCODE 6         ; Invalid Opcode
 ; Exceptions with CPU error code
 ISR_ERRCODE 8           ; Double Fault
 ISR_ERRCODE 13          ; General Protection Fault
-ISR_ERRCODE 14          ; Page Fault
+
+; ============================================================
+; Dedicated Page Fault stub (vector 14)
+; Passes CPU-pushed error_code as a C function argument to
+; isr_handler_14(uint32_t error_code).
+; Replaces the generic ISR_ERRCODE 14 macro invocation.
+; ============================================================
+global isr14
+isr14:
+    ; CPU already pushed error_code onto the stack
+    pushad                      ; Save all general-purpose registers (8×4 = 32 bytes)
+    mov eax, [esp + 32]        ; Extract error_code from stack (past pushad's 32 bytes)
+    push eax                    ; Push error_code as argument for C handler
+    call isr_handler_14         ; Call C handler: isr_handler_14(uint32_t error_code)
+    add esp, 4                  ; Clean up the pushed argument
+    popad                       ; Restore all general-purpose registers
+    add esp, 4                  ; Pop the CPU-pushed error_code from stack
+    iret                        ; Interrupt return
 
 ; ============================================================
 ; Generate IRQ stubs
