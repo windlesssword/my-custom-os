@@ -159,3 +159,84 @@ page_directory[0] = (uint32_t)page_table | PRESENT | READ_WRITE;
 **一句话总结：**
 > 位图管理的是"物理内存条上有哪些 4KB 格子可以用"。虚拟地址空间 4GB 只是地址编号——你得有实际的物理内存格子来存放数据，位图就是追踪这些格子的。16MB 是我们硬编码的物理内存大小，将来可以扩展。
 
+
+---
+
+### 2026-05-26 | 内核线程 vs 用户进程：共享页目录是什么意思
+
+**问题：** 阶段四需求中说"所有进程都是内核线程（共享内核地址空间）"，这怎么理解？为什么共享一个页目录？
+
+**核心区别：**
+
+| 维度 | 内核线程（阶段四） | 用户进程（阶段六） |
+|------|-------------------|-------------------|
+| 页目录 | 共享一个（同一个 CR3） | 每个进程独立页目录 |
+| 内存隔离 | 无——线程 A 能直接读写线程 B 的栈 | 完全隔离——互相看不到 |
+| 切换开销 | 只切 ESP（快） | 切 ESP + 切 CR3 + 刷 TLB（慢） |
+| CPU 特权级 | Ring 0（能执行所有指令） | Ring 3（特权指令触发 GPF） |
+| 类比 | 同一间办公室的多个工位 | 不同房间，各自有锁 |
+
+**为什么本阶段用内核线程？**
+- 简单：不需要为每个进程创建独立页目录
+- 够用：只是演示"多任务轮流执行"
+- 渐进：阶段六再加用户态隔离
+
+**区分内核/用户态的关键硬件机制：**
+- 页表条目的 User/Supervisor 位（bit 2）：0=只有 Ring 0 能访问，1=Ring 3 也能访问
+- CPU 特权级：Ring 0 能执行 `cli`/`hlt`/`mov cr3`，Ring 3 不能
+- 系统调用（`int 0x80`）：用户态进入内核态的唯一合法入口
+
+
+---
+
+### 2026-05-27 | 新进程不切换的经典 Bug：context_switch 后 IF=0
+
+**问题：** 阶段四实现多任务后，QEMU 中只打印 A 不打印 B——调度器没有切换到进程 B。
+
+**根因分析：**
+
+```
+时间线：
+1. kernel_main 执行 sti → IF=1（中断启用）
+2. kernel_main 进入 while(1){hlt} → 等待中断
+3. PIT 触发 IRQ0 → CPU 自动清除 IF=0，跳转到 timer ISR
+4. timer ISR 内调用 schedule() → 找到进程 A (READY)
+5. schedule() 调用 context_switch(&proc0.esp, procA.esp)
+6. context_switch 切换 ESP 到进程 A 的栈
+7. context_switch 执行 ret → 弹出 entry_point 到 EIP
+8. 进程 A 开始执行... 但此时 IF=0！！！
+```
+
+**关键洞察：**
+- CPU 进入中断处理时**自动清除 IF 标志**（禁用中断）
+- 正常的 ISR 通过 `iret` 返回时会**恢复 EFLAGS**（包括 IF=1）
+- 但新进程第一次运行时，是通过 `context_switch` 的 `ret` 跳转到 entry_point 的
+- `ret` 只弹出 EIP，**不恢复 EFLAGS**
+- 所以新进程开始执行时 IF=0，定时器中断永远不会再触发
+
+**为什么已运行过的进程没这个问题？**
+
+已运行过的进程被切换出去时的调用链是：
+```
+timer ISR → schedule() → context_switch()
+```
+当它被切换回来时，从 context_switch 返回 → schedule 返回 → timer ISR 的 popad → iret。
+`iret` 会恢复栈上保存的 EFLAGS（其中 IF=1），所以中断被重新启用。
+
+只有**第一次运行**的新进程有这个问题——因为它的栈上没有 ISR 的 iret 帧。
+
+**修复：**
+```c
+static void process_a(void) {
+    __asm__ volatile("sti");  // 手动启用中断
+    while (1) { ... }
+}
+```
+
+**更优雅的替代方案（未采用，但记录备查）：**
+- 在新进程栈上伪造一个完整的 iret 帧（EIP + CS + EFLAGS with IF=1）
+- 或者用一个 wrapper 函数作为所有新进程的真正入口，wrapper 先 sti 再调用 entry_point
+
+**一句话总结：**
+> `ret` 不恢复 EFLAGS，`iret` 才恢复。新进程第一次通过 ret 启动时中断是禁用的，必须手动 sti。
+

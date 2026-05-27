@@ -13,8 +13,9 @@ extern isr_handler_8
 extern isr_handler_13
 extern isr_handler_14
 
-; External IRQ handler function (defined in keyboard.c, task 8.1)
-extern irq_handler_1
+; External IRQ handler functions
+extern irq_handler_0    ; defined in timer.c (PIT timer, IRQ0)
+extern irq_handler_1    ; defined in keyboard.c (keyboard, IRQ1)
 
 ; ============================================================
 ; Macro: ISR_NOERRCODE
@@ -95,6 +96,9 @@ isr14:
 ; ============================================================
 ; Generate IRQ stubs
 ; ============================================================
+
+; IRQ0 = Timer (mapped to vector 32 = 32 + 0)
+IRQ_HANDLER 0, 32
 
 ; IRQ1 = Keyboard (mapped to vector 33 = 32 + 1)
 IRQ_HANDLER 1, 33

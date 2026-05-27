@@ -5,6 +5,8 @@
 #include "pmm.h"
 #include "paging.h"
 #include "kheap.h"
+#include "process.h"
+#include "timer.h"
 
 /* VGA Text Mode constants */
 #define VGA_WIDTH  80
@@ -118,6 +120,36 @@ void print_dec(uint32_t value) {
 }
 
 #ifndef TESTING
+
+/* Assembly IRQ0 stub defined in isr.asm */
+extern void irq0(void);
+
+/*
+ * process_a - Test process that repeatedly prints 'A' with a busy-wait delay.
+ * Demonstrates multitasking by interleaving output with process_b.
+ */
+static void process_a(void) {
+    __asm__ volatile("sti");  /* 新进程首次运行时中断是禁用的，需要手动启用 */
+    while (1) {
+        print_string("A", 0x0E);  /* Yellow 'A' */
+        volatile int i;
+        for (i = 0; i < 500000; i++) { }
+    }
+}
+
+/*
+ * process_b - Test process that repeatedly prints 'B' with a busy-wait delay.
+ * Demonstrates multitasking by interleaving output with process_a.
+ */
+static void process_b(void) {
+    __asm__ volatile("sti");  /* 新进程首次运行时中断是禁用的，需要手动启用 */
+    while (1) {
+        print_string("B", 0x0B);  /* Cyan 'B' */
+        volatile int i;
+        for (i = 0; i < 500000; i++) { }
+    }
+}
+
 /*
  * kernel_main - Entry point for the kernel.
  * Called by kernel_entry.asm after the bootloader transfers control.
@@ -159,10 +191,23 @@ void kernel_main(void) {
     pic_init();
     keyboard_init();
 
-    /* Enable interrupts */
+    /* Phase 4: Process Management */
+    process_init();
+
+    /* Create two test processes to demonstrate multitasking */
+    create_process(process_a);
+    create_process(process_b);
+
+    /* Start PIT timer — must be AFTER process creation so schedule() has processes */
+    timer_init();
+
+    /* Register IRQ0 handler in IDT (vector 32) */
+    idt_set_gate(32, (uint32_t)irq0);
+
+    /* Enable interrupts — timer will now trigger preemptive scheduling */
     __asm__ volatile("sti");
 
-    /* Main loop: halt CPU until next interrupt */
+    /* Process 0 idle loop: halt CPU until next interrupt */
     while (1) {
         __asm__ volatile("hlt");
     }

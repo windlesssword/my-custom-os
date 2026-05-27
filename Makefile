@@ -13,16 +13,17 @@ LDFLAGS = --oformat binary -Ttext 0x1000
 
 # Source files
 ASM_BOOT_SRC = boot/bootloader.asm
-ASM_KERNEL_SRCS = kernel/kernel_entry.asm kernel/isr.asm
-C_SRCS = kernel/kernel.c kernel/idt.c kernel/pic.c kernel/keyboard.c kernel/pmm.c kernel/paging.c kernel/kheap.c
+ASM_KERNEL_SRCS = kernel/kernel_entry.asm kernel/isr.asm kernel/context_switch.asm
+C_SRCS = kernel/kernel.c kernel/idt.c kernel/pic.c kernel/keyboard.c kernel/pmm.c kernel/paging.c kernel/kheap.c kernel/process.c kernel/timer.c
 
 # Object files
 KERNEL_ENTRY_OBJ = kernel/kernel_entry.o
 ISR_OBJ = kernel/isr.o
-C_OBJS = kernel/kernel.o kernel/idt.o kernel/pic.o kernel/keyboard.o kernel/pmm.o kernel/paging.o kernel/kheap.o
+CONTEXT_SWITCH_OBJ = kernel/context_switch.o
+C_OBJS = kernel/kernel.o kernel/idt.o kernel/pic.o kernel/keyboard.o kernel/pmm.o kernel/paging.o kernel/kheap.o kernel/process.o kernel/timer.o
 
 # kernel_entry.o MUST be first in link order to ensure _start is at 0x1000
-KERNEL_OBJS = $(KERNEL_ENTRY_OBJ) $(C_OBJS) $(ISR_OBJ)
+KERNEL_OBJS = $(KERNEL_ENTRY_OBJ) $(C_OBJS) $(CONTEXT_SWITCH_OBJ) $(ISR_OBJ)
 
 # Output files
 BOOTLOADER_BIN = boot/bootloader.bin
@@ -60,6 +61,9 @@ kernel/kernel_entry.o: kernel/kernel_entry.asm
 	$(ASM) -f elf32 $< -o $@
 
 kernel/isr.o: kernel/isr.asm
+	$(ASM) -f elf32 $< -o $@
+
+kernel/context_switch.o: kernel/context_switch.asm
 	$(ASM) -f elf32 $< -o $@
 
 # C source files: compiled with cross-compiler
